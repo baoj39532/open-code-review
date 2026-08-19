@@ -22,6 +22,7 @@ import (
 	"github.com/alibaba/open-code-review/internal/diff"
 	"github.com/alibaba/open-code-review/internal/gitcmd"
 	"github.com/alibaba/open-code-review/internal/model"
+	"github.com/alibaba/open-code-review/internal/textutil"
 )
 
 // binarySniffWindow is the number of leading bytes inspected to decide
@@ -138,7 +139,7 @@ func (p *Provider) Enumerate(ctx context.Context) ([]model.ScanItem, error) {
 		}
 		out = append(out, model.ScanItem{
 			Path:      rel,
-			Content:   string(content),
+			Content:   textutil.ValidUTF8(string(content)),
 			IsBinary:  false,
 			LineCount: countLines(content),
 		})
