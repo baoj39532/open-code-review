@@ -5,9 +5,35 @@ package diff
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
+
+func TestParseDiffText_NormalizesInvalidUTF8Consistently(t *testing.T) {
+	repoDir := t.TempDir()
+	content := []byte("package main\nvar name = \"caf\xe9\"\n")
+	if err := os.WriteFile(filepath.Join(repoDir, "main.go"), content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	diffText := "diff --git a/main.go b/main.go\n--- a/main.go\n+++ b/main.go\n@@ -1 +1,2 @@\n package main\n+var name = \"caf\xe9\"\n"
+
+	diffs, err := ParseDiffText(context.Background(), diffText, repoDir, "", nil)
+	if err != nil {
+		t.Fatalf("ParseDiffText: %v", err)
+	}
+	if len(diffs) != 1 {
+		t.Fatalf("got %d diffs, want 1", len(diffs))
+	}
+	if !utf8.ValidString(diffs[0].Diff) || !utf8.ValidString(diffs[0].NewFileContent) {
+		t.Fatal("diff source text was not normalized to valid UTF-8")
+	}
+	if !strings.Contains(diffs[0].Diff, "caf\uFFFD") || !strings.Contains(diffs[0].NewFileContent, "caf\uFFFD") {
+		t.Fatal("diff and file content did not use the same replacement text")
+	}
+}
 
 func TestParseDiffText_StripsIndexHeadersFromPromptDiff(t *testing.T) {
 	diffText := `diff --git a/first.go b/first.go

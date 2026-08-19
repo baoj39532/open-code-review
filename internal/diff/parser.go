@@ -15,6 +15,7 @@ import (
 
 	"github.com/alibaba/open-code-review/internal/gitcmd"
 	"github.com/alibaba/open-code-review/internal/model"
+	"github.com/alibaba/open-code-review/internal/textutil"
 )
 
 var (
@@ -31,6 +32,7 @@ var (
 // runner, if non-nil, is used to execute git subprocesses through a
 // shared concurrency limiter.
 func ParseDiffText(ctx context.Context, diffText string, repoDir string, ref string, runner *gitcmd.Runner) ([]model.Diff, error) {
+	diffText = textutil.ValidUTF8(diffText)
 	lines := strings.Split(diffText, "\n")
 	var diffs []model.Diff
 	var current *model.Diff
@@ -138,7 +140,7 @@ func finalizeDiff(ctx context.Context, d *model.Diff, repoDir string, ref string
 				d.NewPath, ref, err)
 			return
 		}
-		d.NewFileContent = string(output)
+		d.NewFileContent = textutil.ValidUTF8(string(output))
 		return
 	}
 	content, err := readWorkspaceFileForDiff(repoDir, d.NewPath)
@@ -146,5 +148,5 @@ func finalizeDiff(ctx context.Context, d *model.Diff, repoDir string, ref string
 		fmt.Fprintf(os.Stderr, "[ocr] WARNING: cannot read file %s for review: %v\n", d.NewPath, err)
 		return
 	}
-	d.NewFileContent = string(content)
+	d.NewFileContent = textutil.ValidUTF8(string(content))
 }
